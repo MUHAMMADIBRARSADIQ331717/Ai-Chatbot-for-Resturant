@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sp Restaurant Bot</title>
+    <style>
+        /* General Styles */
+        body { font-family: 'Segoe UI', sans-serif; background-color: #fce4ec; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .chat-container { width: 400px; background: white; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); overflow: hidden; display: flex; flex-direction: column; height: 90vh; }
+        
+        /* Header */
+        .header { background: #d32f2f; color: white; padding: 15px; display: flex; align-items: center; gap: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .avatar { font-size: 35px; background: white; width: 50px; height: 50px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 2px solid #ffcdd2; }
+        
+        /* Chat Area */
+        .chat-box { flex: 1; padding: 15px; overflow-y: auto; background: #fffafb; display: flex; flex-direction: column; gap: 12px; }
+        .message { padding: 12px 18px; border-radius: 18px; max-width: 80%; font-size: 14px; word-wrap: break-word; line-height: 1.4; animation: fadeIn 0.3s ease; }
+        .user-msg { background: #d32f2f; color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .bot-msg { background: #eeeeee; color: #333; align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid #ddd; }
+        
+        /* Suggestion Buttons */
+        .options-container { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; margin-bottom: 10px; justify-content: flex-start; }
+        .option-btn { background: white; border: 1px solid #d32f2f; color: #d32f2f; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 13px; transition: 0.2s; font-weight: 500; }
+        .option-btn:hover { background: #d32f2f; color: white; box-shadow: 0 3px 8px rgba(211, 47, 47, 0.3); }
+
+        /* Input Area */
+        .input-area { display: flex; padding: 12px; border-top: 1px solid #eee; background: white; }
+        input { flex: 1; padding: 12px; border: 1px solid #ddd; border-radius: 25px; outline: none; padding-left: 20px; transition: 0.3s; }
+        input:focus { border-color: #d32f2f; }
+        button { margin-left: 10px; padding: 10px 25px; background: #d32f2f; color: white; border: none; border-radius: 25px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        button:hover { background: #b71c1c; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="header">
+        <div class="avatar" id="bot-avatar">🤖</div>
+        <div>
+            <h3 style="margin:0;">Sp Restaurant</h3>
+            <small style="opacity:0.9;">Order & Track • AI</small>
+        </div>
+    </div>
+
+    <div class="chat-box" id="chat-box">
+        <div class="message bot-msg">Hello! 👋 Welcome to Sp Restaurant.<br>Please select an option:</div>
+        </div>
+
+    <div class="input-area">
+        <input type="text" id="user-input" placeholder="Type here..." onkeypress="handleEnter(event)">
+        <button onclick="sendUserMessage()">Send</button>
+    </div>
+</div>
+
+<script>
+    window.onload = function() {
+        showOptions(["Menu", "Track Order", "Help"]);
+    }
+
+    function handleEnter(e) { if (e.key === 'Enter') sendUserMessage(); }
+
+    async function sendUserMessage(text = null) {
+        let inputField = document.getElementById("user-input");
+        let message = text || inputField.value.trim();
+        if (!message) return;
+
+        addMessage(message, "user-msg");
+        inputField.value = "";
+        
+        let oldBtns = document.querySelectorAll(".options-container");
+        oldBtns.forEach(e => e.remove()); // Remove old buttons
+
+        try {
+            let response = await fetch("/chat", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message: message })
+            });
+            let data = await response.json();
+
+            // Format New Lines (Backend se agar \n aaye to HTML mein <br> bana do)
+            let formattedReply = data.reply.replace(/\n/g, "<br>");
+            
+            addMessage(formattedReply, "bot-msg", true); // true means render HTML
+            updateEmotion(data.emotion);
+            
+            if (data.options && data.options.length > 0) showOptions(data.options);
+
+        } catch (error) {
+            addMessage("⚠️ Server Error. Please restart app.", "bot-msg");
+        }
+    }
+
+    function addMessage(text, className, isHTML = false) {
+        let chatBox = document.getElementById("chat-box");
+        let div = document.createElement("div");
+        div.className = `message ${className}`;
+        if (isHTML) div.innerHTML = text;
+        else div.innerText = text;
+        chatBox.appendChild(div);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function showOptions(options) {
+        let chatBox = document.getElementById("chat-box");
+        let container = document.createElement("div");
+        container.className = "options-container";
+
+        options.forEach(opt => {
+            let btn = document.createElement("button");
+            btn.className = "option-btn";
+            btn.innerText = opt;
+            btn.onclick = () => sendUserMessage(opt);
+            container.appendChild(btn);
+        });
+
+        chatBox.appendChild(container);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function updateEmotion(emotion) {
+        let avatar = document.getElementById("bot-avatar");
+        const emojis = { "happy": "😊", "sad": "😔", "confused": "😕", "excited": "🛵" };
+        avatar.innerText = emojis[emotion] || "🤖";
+    }
+</script>
+
+</body>
+</html>
